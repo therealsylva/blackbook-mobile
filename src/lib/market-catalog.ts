@@ -1,6 +1,6 @@
 import type {MarketDefinition} from '../data/markets';
 import type {FeePolicy} from './trading-fees';
-export type RemoteMarket={marketId:string;entityId:string;symbol:string;displayName?:string;kind:string;marketVersion:string;marketHash:string;referenceTicks:string;lowerTicks:string;upperTicks:string;terms:{priceDecimals:string;quoteMinorPerIndexUnitPerLot:string;minimumOrderLots:string;feePolicyVersion:string};feePolicy:FeePolicy;marginPolicy:{initialMarginPpm:string;maintenanceMarginPpm:string;bameV1?:boolean};statistics?:{lastPriceTicks?:string;changePct24h?:number|string|null;volumeLots24h?:string;volumeMinor24h?:string;rangePct24h?:number;highPriceTicks24h?:string;lowPriceTicks24h?:string};tradable:boolean;indexChangePct?:number;asOf?:string;phase?:string};
+export type RemoteMarket={marketId:string;entityId:string;symbol:string;displayName?:string;kind:string;marketVersion:string;marketHash:string;referenceTicks:string;lowerTicks:string;upperTicks:string;terms:{priceDecimals:string;quoteMinorPerIndexUnitPerLot:string;minimumOrderLots:string;feePolicyVersion:string};feePolicy:FeePolicy;pricing?:{source:string;priceTicks:string|null;observedAtMs?:string};marginPolicy:{initialMarginPpm:string;maintenanceMarginPpm:string;bameV1?:boolean};statistics?:{lastPriceTicks?:string;changePct24h?:number|string|null;volumeLots24h?:string;volumeMinor24h?:string;rangePct24h?:number;highPriceTicks24h?:string;lowPriceTicks24h?:string};tradable:boolean;indexChangePct?:number;asOf?:string;phase?:string};
 type Row=Record<string,unknown>;
 const canonicalSymbol=(value:unknown)=>String(value??'').split('/').map(s=>s==='FCB'?'BAR':s).join('/');
 /** Join on stable entity identity; backend symbols may differ from app tickers. */
@@ -40,9 +40,15 @@ export function selectedMarketChange(market:Pick<RemoteMarket,'indexChangePct'|'
  const parsed=Number(value);return Number.isFinite(parsed)?parsed:NaN;
 }
 
+export function marketQuoteTicks(market:Pick<RemoteMarket,'pricing'|'statistics'|'referenceTicks'>, lastTradePriceTicks?:string):string {
+ const deskTicks = market.pricing?.source === 'trading-desk' ? market.pricing.priceTicks : null;
+ if (deskTicks && /^[1-9][0-9]*$/.test(deskTicks)) return deskTicks;
+ return market.statistics?.lastPriceTicks ?? lastTradePriceTicks ?? market.referenceTicks;
+}
+
 /** Quote cards use the API market price, never an imported chart's last candle. */
-export function marketQuote(market:Pick<RemoteMarket,'statistics'|'referenceTicks'|'terms'>):number {
- const ticks=market.statistics?.lastPriceTicks??market.referenceTicks;
+export function marketQuote(market:Pick<RemoteMarket,'pricing'|'statistics'|'referenceTicks'|'terms'>):number {
+ const ticks=marketQuoteTicks(market);
  const price=Number(ticks)/10**Number(market.terms.priceDecimals);
  return price>0&&Number.isFinite(price)?price:NaN;
 }

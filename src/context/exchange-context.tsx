@@ -18,7 +18,7 @@ import {activeDegenPlan, type DegenPlanId, type DegenSubscription} from '@/lib/d
 import {sizeDollarOrder} from '@/lib/dollar-order';
 import {estimateBameEntry,estimateLiquidation,orderEntryPrice} from '@/lib/trade-risk';
 import {estimateTradingFees,type FeePolicy} from '@/lib/trading-fees';
-import {normalizeMarketCatalog,selectedMarketChange,marketQuote,type RemoteMarket} from '@/lib/market-catalog';
+import {normalizeMarketCatalog,selectedMarketChange,marketQuote,marketQuoteTicks,type RemoteMarket} from '@/lib/market-catalog';
 import {useAuth} from '@/context/auth-context';
 import {useTheme,type ThemeMode} from '@/theme/theme-context';
 import type {ChartRange,ExchangeSettings,OpenOrder,OrderType,Position,Side,TradeRecord,UserProfile} from '@/types/exchange';
@@ -236,7 +236,7 @@ export function ExchangeProvider({children,selectedSymbol,onSelectSymbol}:PropsW
   if(accountMode==='real'&&m.marginPolicy.bameV1){
    const bame=estimateBameEntry({
     side:input.side,leverage:input.leverage,lots,reservedFee:fees.reservedFee,
-    assessmentTicks:plan.type==='market'?(m.statistics?.lastPriceTicks??book.lastTradePriceTicks??m.referenceTicks):priceTicks,
+    assessmentTicks:plan.type==='market'?marketQuoteTicks(m,book.lastTradePriceTicks):priceTicks,
     upperTicks:m.upperTicks,lowerTicks:m.lowerTicks,
     capTicks:plan.type==='limit'&&input.side==='long'?priceTicks:m.upperTicks,
     quote:m.terms.quoteMinorPerIndexUnitPerLot,priceDecimals:m.terms.priceDecimals,feeRatePpm:Math.max(Number(m.feePolicy.makerRatePpm),Number(m.feePolicy.takerRatePpm)),
