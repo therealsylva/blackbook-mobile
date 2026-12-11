@@ -6,7 +6,7 @@ import {TopBar} from '@/components/ui/top-bar';
 import {useAuth} from '@/context/auth-context';
 import {useExchange} from '@/context/exchange-context';
 import {uuid} from '@/lib/backend';
-import {activeDegenPlan, degenErrorMessage, degenNames, type DegenPlanId} from '@/lib/degen';
+import {activeDegenPlan, degenErrorMessage, degenNames, includesOrderBook, type DegenPlanId} from '@/lib/degen';
 import {useTheme} from '@/theme/theme-context';
 import {radii, spacing, typography} from '@/theme/tokens';
 
@@ -65,6 +65,7 @@ export default function DegenScreen() {
         return <View key={plan.id} style={{backgroundColor:colors.section, borderRadius:radii.md, padding:spacing.md, gap:spacing.sm}}>
           <Text style={{color:colors.text, fontFamily:typography.semibold, fontSize:18}}>{degenNames[plan.id]}</Text>
           <Text style={{color:colors.textMuted}}>Up to {plan.mobileLeverage.toLocaleString()}× mobile leverage · ${plan.priceMinor / 100}/month</Text>
+          {includesOrderBook(plan.id) ? <Text style={{color:colors.textMuted}}>Full order book</Text> : null}
           {isActive
             ? <Text accessibilityLiveRegion="polite" style={{color:plan.id === 'free' ? colors.textMuted : colors.positive}}>{plan.id === 'free' ? 'Current plan' : 'Paid · Active'}</Text>
             : plan.id !== 'free' ? <Pressable

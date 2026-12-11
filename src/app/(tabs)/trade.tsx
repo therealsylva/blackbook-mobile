@@ -39,7 +39,7 @@ export default function TradeScreen() {
   const notify=useNotification();
   const {session,requestAuth}=useAuth();
   const {
-    activeSymbol, setActiveSymbol, marketFor, priceFor, changeFor, seriesFor, candlesFor, historyLoadingFor,
+    activeSymbol, setActiveSymbol, marketFor, bookFor, priceFor, changeFor, seriesFor, candlesFor, historyLoadingFor,
     cashBalance, positions, orders, settings, updateSetting, placeOrder, isTradableFor, maxLeverageFor, liquidationEstimate, orderEstimate, busy, ready, accountMode, error, degen,
   } = useExchange();
   const degenPlan = accountMode === 'demo' ? undefined : activeDegenPlan(degen);
@@ -63,6 +63,10 @@ export default function TradeScreen() {
 
   const numericAmount = Number(amount) || 0;
   const price = market ? priceFor(market.symbol) : 0;
+  const book = market ? bookFor(market.symbol) : undefined;
+  const quoteScale = market && book ? Number(book.referenceTicks) / market.reference : NaN;
+  const longQuote = book?.status === 'RUNNING' ? Number(book.asks[0]?.priceTicks) / quoteScale : NaN;
+  const shortQuote = book?.status === 'RUNNING' ? Number(book.bids[0]?.priceTicks) / quoteScale : NaN;
   const change = market ? changeFor(market.symbol) : 0;
   const selectedType = advanced ? orderType : 'market';
   const numericTarget = Number(targetPrice) || price;
@@ -126,7 +130,7 @@ export default function TradeScreen() {
                 <RangeRail onChange={changeRange} range={range} ranges={ADVANCED_RANGES} />
               </View>
               <View style={styles.advancedMarket}>
-                {panel === 'Chart' ? (settings.chartType==='line'?<MarketChart loading={historyLoadingFor(market.symbol)} candles={candles} series={line} positive={change>=0} height={204} />:<CandlestickChart loading={historyLoadingFor(market.symbol)} candles={candles} mode={settings.chartType} height={204} />) : <View style={styles.book}><OrderBook lowerBand={market.lowerBand} upperBand={market.upperBand} price={price} /></View>}
+                {panel === 'Chart' ? (settings.chartType==='line'?<MarketChart loading={historyLoadingFor(market.symbol)} candles={candles} series={line} positive={change>=0} height={204} />:<CandlestickChart loading={historyLoadingFor(market.symbol)} candles={candles} mode={settings.chartType} height={204} />) : <View style={styles.book}><OrderBook symbol={market.symbol} price={price} /></View>}
               </View>
             </>
           ) : (
@@ -154,6 +158,9 @@ export default function TradeScreen() {
               {(['long', 'short'] as const).map((item) => (
                 <Pressable key={item} onPress={() => setSide(item)} style={[styles.sideChoice, side === item && (item === 'long' ? styles.longChoice : styles.shortChoice)]}>
                   <Text style={[styles.sideText, side === item && styles.sideTextActive]}>{item === 'long' ? 'Long' : 'Short'}</Text>
+                  <Text style={[styles.sideText, side === item && styles.sideTextActive]}>
+                    {formatPrice(item === 'long' ? longQuote : shortQuote, 6)}
+                  </Text>
                 </Pressable>
               ))}
             </View>
@@ -290,7 +297,7 @@ const useStyles = createThemedStyles((colors) => ({
   ticketTitle: { color: colors.text, fontFamily: typography.bold, fontSize: 20, letterSpacing: -0.5 },
   available: { color: colors.textMuted, fontFamily: typography.mono, fontSize: 9 },
   sidePill: { backgroundColor: colors.surface, borderRadius: radii.pill, flexDirection: 'row', marginBottom: spacing.md, padding: 3 },
-  sideChoice: { alignItems: 'center', borderRadius: radii.pill, flex: 1, height: 34, justifyContent: 'center' },
+  sideChoice: { alignItems: 'center', borderRadius: radii.pill, flex: 1, minHeight: 44, justifyContent: 'center' },
   longChoice: { backgroundColor: colors.positive },
   shortChoice: { backgroundColor: colors.negative },
   sideText: { color: colors.textMuted, fontFamily: typography.semibold, fontSize: 12 },

@@ -24,7 +24,7 @@ import {useTheme,type ThemeMode} from '@/theme/theme-context';
 import type {ChartRange,ExchangeSettings,OpenOrder,OrderType,Position,Side,TradeRecord,UserProfile} from '@/types/exchange';
 
 type Row=Record<string,unknown>;
-export type BookSnapshot={marketId:string;status:string;marketVersion:string;marketHash:string;referenceTicks:string;lowerTicks:string;upperTicks:string;lastTradePriceTicks?:string;bids:{priceTicks:string;quantityLots:string}[];asks:{priceTicks:string;quantityLots:string}[]};
+export type BookSnapshot={marketId:string;status:string;marketVersion:string;marketHash:string;referenceTicks:string;lowerTicks:string;upperTicks:string;lastTradePriceTicks?:string;bids:{priceTicks:string}[];asks:{priceTicks:string}[]};
 type AccountMode='real'|'demo';
 type DegenChange = {action:'subscribe'; plan:DegenPlanId; requestId:string} | {action:'stop_renewal'};
 interface PlaceOrderInput {symbol:string;side:Side;type:OrderType;amount:number;leverage:number;targetPrice?:number;takeProfit?:number;stopLoss?:number;marketExecution?:MarketExecution}
