@@ -24,6 +24,10 @@ export function activeDegenPlan(subscription: DegenSubscription | null): DegenPl
   return subscription?.plans.find(plan => plan.id === (expired ? 'free' : subscription.plan));
 }
 
+export function includesOrderBook(plan: DegenPlanId | undefined): boolean {
+  return plan === 'pro' || plan === 'max' || plan === 'ultra';
+}
+
 export function degenErrorMessage(error: unknown): string {
   const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
   switch (code) {

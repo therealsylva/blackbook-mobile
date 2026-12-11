@@ -1,9 +1,9 @@
 let locale='en-GB',timeZone='UTC';
 export function configureDisplay(nextLocale:string,nextTimeZone:string){locale=nextLocale;timeZone=nextTimeZone;}
 export function formatTimestamp(timestamp:number){return new Intl.DateTimeFormat(locale,{timeZone,month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(timestamp));}
-export function formatPrice(value: number) {
+export function formatPrice(value: number, maximumFractionDigits = 4) {
   if (!Number.isFinite(value)) return '—';
-  return value.toLocaleString(locale, { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+  return value.toLocaleString(locale, { minimumFractionDigits: 4, maximumFractionDigits });
 }
 
 export function formatMoney(value: number, currency = 'USD') {
