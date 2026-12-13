@@ -200,7 +200,7 @@ export default function TradeScreen() {
                 <Summary label="Activation fee" value={formatMoney(estimate.activationFee ?? 0,settings.currency)}/>
                 <Text style={styles.available}>First position only · $0.25 minimum at entry and $0.25 at exit, including trading fees.</Text>
               </> : null}
-              <Summary label="Estimated fee" value={formatMoney(estimate.fee, settings.currency)} />
+              <Summary label="Fee" value={formatMoney(estimate.fee, settings.currency)} />
               <Summary label="Est. isolated liq." value={estimate.bandCovered?'Band covered':liquidation===Infinity?'Below zero':formatPrice(liquidation)} />
             </View>
 
