@@ -61,14 +61,15 @@ export default function DegenScreen() {
         </Text> : null}
       {degen?.plans.map(plan => {
         const isActive = active?.id === plan.id;
-        const disabled = Boolean(pending) || isActive || !plan.available || active?.id !== 'free';
+        const disabled = Boolean(pending) || isActive || !plan.available || active?.priceMinor !== 0;
         return <View key={plan.id} style={{backgroundColor:colors.section, borderRadius:radii.md, padding:spacing.md, gap:spacing.sm}}>
           <Text style={{color:colors.text, fontFamily:typography.semibold, fontSize:18}}>{degenNames[plan.id]}</Text>
           <Text style={{color:colors.textMuted}}>Up to {plan.mobileLeverage.toLocaleString()}× mobile leverage · ${plan.priceMinor / 100}/month</Text>
+          {plan.id === 'plus_lite' ? <Text style={{color:colors.textMuted}}>Included for life with a referral at signup.</Text> : null}
           {includesOrderBook(plan.id) ? <Text style={{color:colors.textMuted}}>Full order book</Text> : null}
           {isActive
-            ? <Text accessibilityLiveRegion="polite" style={{color:plan.id === 'free' ? colors.textMuted : colors.positive}}>{plan.id === 'free' ? 'Current plan' : 'Paid · Active'}</Text>
-            : plan.id !== 'free' ? <Pressable
+            ? <Text accessibilityLiveRegion="polite" style={{color:plan.priceMinor === 0 ? colors.textMuted : colors.positive}}>{plan.priceMinor === 0 ? 'Current plan' : 'Paid · Active'}</Text>
+            : plan.priceMinor > 0 ? <Pressable
                 accessibilityRole="button" accessibilityState={{disabled, busy:pending === plan.id}}
                 disabled={disabled} onPress={() => void change(plan.id)}
                 style={{backgroundColor:colors.control, borderRadius:radii.md, padding:spacing.sm, opacity:disabled ? 0.6 : 1}}>

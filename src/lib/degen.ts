@@ -1,4 +1,4 @@
-export type DegenPlanId = 'free' | 'plus' | 'pro' | 'max' | 'ultra';
+export type DegenPlanId = 'free' | 'plus_lite' | 'plus' | 'pro' | 'max' | 'ultra';
 
 export type DegenPlan = {
   id: DegenPlanId;
@@ -10,18 +10,20 @@ export type DegenPlan = {
 
 export type DegenSubscription = {
   plan: DegenPlanId;
+  activationPending?: boolean;
+  basePlan?: DegenPlanId;
   paidUntil: string | null;
   autoRenew: boolean;
   plans: DegenPlan[];
 };
 
 export const degenNames: Record<DegenPlanId, string> = {
-  free: 'Free', plus: 'Plus', pro: 'Pro', max: 'Max', ultra: 'Ultra',
+  free: 'Free', plus_lite: 'Plus Lite', plus: 'Plus', pro: 'Pro', max: 'Max', ultra: 'Ultra',
 };
 
 export function activeDegenPlan(subscription: DegenSubscription | null): DegenPlan | undefined {
   const expired = subscription?.paidUntil && Date.parse(subscription.paidUntil) <= Date.now();
-  return subscription?.plans.find(plan => plan.id === (expired ? 'free' : subscription.plan));
+  return subscription?.plans.find(plan => plan.id === (expired ? (subscription.basePlan ?? 'free') : subscription.plan));
 }
 
 export function includesOrderBook(plan: DegenPlanId | undefined): boolean {

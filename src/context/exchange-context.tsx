@@ -34,7 +34,7 @@ interface ExchangeContextValue {
  historyLoadingFor:(symbol:string)=>boolean;
  priceFor:(symbol:string)=>number;changeFor:(symbol:string)=>number;seriesFor:(symbol:string,range?:ChartRange)=>number[];candlesFor:(symbol:string,range?:ChartRange)=>CandlePoint[];marketFor:(symbol:string)=>MarketDefinition|undefined;
  cashBalance:number;usedMargin:number;totalEquity:number;unrealizedPnl:number;realizedPnl:number;positions:Position[];unavailablePositions:{positionId:string;marketId:string;positionLots:string}[];orders:OpenOrder[];history:TradeRecord[];liquidationEstimate:(input:PlaceOrderInput)=>number;
- orderEstimate:(input:PlaceOrderInput)=>{fee:number;reservedFee:number;exposure:number;requiredBalance:number;bandCovered?:boolean;bameLiquidation?:number};
+ orderEstimate:(input:PlaceOrderInput)=>{normalFee?:number;activationFee?:number;fee:number;reservedFee:number;exposure:number;requiredBalance:number;bandCovered?:boolean;bameLiquidation?:number};
  placeOrder:(input:PlaceOrderInput)=>Promise<{kind:'position'|'order'|'pending';id:string}>;closePosition:(id:string)=>Promise<void>;cancelOrder:(id:string)=>Promise<void>;positionPnl:(position:Position)=>number;
  profile:UserProfile;updateProfile:(changes:Partial<UserProfile>)=>Promise<void>;settings:ExchangeSettings;updateSetting:<K extends keyof ExchangeSettings>(key:K,value:ExchangeSettings[K])=>void;
  accountMode:AccountMode;setAccountMode:(mode:AccountMode)=>Promise<void>;loading:boolean;error:string|null;refresh:()=>Promise<void>;bookFor:(symbol:string)=>BookSnapshot|undefined;maxLeverageFor:(symbol:string)=>number;isTradableFor:(symbol:string)=>boolean;busy:boolean;ready:boolean;
@@ -192,7 +192,7 @@ export function ExchangeProvider({children,selectedSymbol,onSelectSymbol}:PropsW
  const seriesFor=useCallback((symbol:string,range:ChartRange='7D')=>candlesFor(symbol,range).map(x=>x.close),[candlesFor]);
  const bookFor=useCallback((symbol:string)=>{const m=lookup.get(symbol);return m?books[m.marketId]:undefined;},[books,lookup]);
  const isTradableFor=useCallback((symbol:string)=>Boolean(lookup.get(symbol)?.tradable),[lookup]);
- const degenMobileLimit=accountMode==='demo'?30:activeDegenPlan(degen)?.mobileLeverage??15;
+ const degenMobileLimit=accountMode==='demo'?30:activeDegenPlan(degen)?.mobileLeverage??3;
  const maxLeverageFor=useCallback((symbol:string)=>{
   const market=lookup.get(symbol);
   if(accountMode==='real'&&market?.marginPolicy.bameV1)return degenMobileLimit;
@@ -233,6 +233,10 @@ export function ExchangeProvider({children,selectedSymbol,onSelectSymbol}:PropsW
   if(!(price>0)||!Number.isSafeInteger(lots)||lots<Number(m.terms.minimumOrderLots))return unavailable;
   const priceTicks=String(Math.round(price*scale));
   const fees=estimateTradingFees({policy:m.feePolicy,quantityLots:lots,priceTicks,upperTicks:m.upperTicks,quoteMinorPerIndexUnitPerLot:m.terms.quoteMinorPerIndexUnitPerLot,priceDecimals:m.terms.priceDecimals});
+  const first=accountMode==='real' && degen?.activationPending;
+  const activationFee=first?Math.max(0,0.25-fees.fee):0;
+  const adjusted={...fees,normalFee:fees.fee,activationFee,fee:fees.fee+activationFee};
+  const reserveExtra=first?Math.max(0,0.25-fees.reservedFee):0;
   if(accountMode==='real'&&m.marginPolicy.bameV1){
    const bame=estimateBameEntry({
     side:input.side,leverage:input.leverage,lots,reservedFee:fees.reservedFee,
@@ -242,10 +246,10 @@ export function ExchangeProvider({children,selectedSymbol,onSelectSymbol}:PropsW
     quote:m.terms.quoteMinorPerIndexUnitPerLot,priceDecimals:m.terms.priceDecimals,feeRatePpm:Math.max(Number(m.feePolicy.makerRatePpm),Number(m.feePolicy.takerRatePpm)),
    });
    if(!bame)return unavailable;
-   return {...fees,exposure:lots*price*factor,requiredBalance:bame.requiredBalance,bandCovered:bame.covered,bameLiquidation:bame.liquidation};
+   return {...adjusted,exposure:lots*price*factor,requiredBalance:bame.requiredBalance+2*reserveExtra,bandCovered:bame.covered,bameLiquidation:bame.liquidation};
   }
-  return {...fees,exposure:lots*price*factor,requiredBalance:lots*price*factor/input.leverage+fees.reservedFee};
- },[accountMode,bookFor,lookup,settings.defaultMarketExecution,settings.defaultTimeInForce]);
+  return {...adjusted,exposure:lots*price*factor,requiredBalance:lots*price*factor/input.leverage+fees.reservedFee+reserveExtra};
+ },[degen,accountMode,bookFor,lookup,settings.defaultMarketExecution,settings.defaultTimeInForce]);
  const placeOrder=useCallback(async(input:PlaceOrderInput)=>{
   const m=lookup.get(input.symbol),book=bookFor(input.symbol);if(!m?.tradable||!book||book.status!=='RUNNING')throw new Error('Market is unavailable.');
   if(!Number.isFinite(input.amount)||input.amount<=0||input.amount>cashBalance||!Number.isInteger(input.leverage)||input.leverage<1||input.leverage>maxLeverageFor(input.symbol))throw new Error('Check your dollar amount and leverage.');
@@ -258,7 +262,7 @@ export function ExchangeProvider({children,selectedSymbol,onSelectSymbol}:PropsW
   if(estimate.requiredBalance>cashBalance)throw new Error('Available balance must cover margin and trading fees.');
   const ticks=(v:number)=>{const value=Math.round(v*scale);if(!Number.isSafeInteger(value)||value<=0)throw new Error('Invalid price.');return String(value);};
   for(const [value,profit] of [[input.takeProfit,true],[input.stopLoss,false]] as const){if(value!==undefined&&(!(value>0)||((input.side==='long')===profit?value<=price:value>=price)))throw new Error('Check take-profit and stop-loss prices for the selected side.');}
-  const body:Row={commandId:uuid(),orderId:uuid(),marketId:m.marketId,amountMinor:String(Math.round(input.amount*100)),side:input.side==='long'?'BID':'ASK',type:plan.type.toUpperCase(),quantityLots:String(lots),leverage:input.leverage,expectedMarketVersion:book.marketVersion,expectedMarketHash:book.marketHash,timeInForce:plan.timeInForce,...(plan.type==='limit'?{priceTicks:ticks(price)}:{}),...(input.type==='stop'?{triggerTicks:ticks(price)}:{}),...(input.takeProfit===undefined?{}:{takeProfitTicks:ticks(input.takeProfit)}),...(input.stopLoss===undefined?{}:{stopLossTicks:ticks(input.stopLoss)})};
+  const body:Row={mobileClient:true,commandId:uuid(),orderId:uuid(),marketId:m.marketId,amountMinor:String(Math.round(input.amount*100)),side:input.side==='long'?'BID':'ASK',type:plan.type.toUpperCase(),quantityLots:String(lots),leverage:input.leverage,expectedMarketVersion:book.marketVersion,expectedMarketHash:book.marketHash,timeInForce:plan.timeInForce,...(plan.type==='limit'?{priceTicks:ticks(price)}:{}),...(input.type==='stop'?{triggerTicks:ticks(price)}:{}),...(input.takeProfit===undefined?{}:{takeProfitTicks:ticks(input.takeProfit)}),...(input.stopLoss===undefined?{}:{stopLossTicks:ticks(input.stopLoss)})};
   const result=await submit(accountMode==='demo'?'/v1/demo/orders':'/v1/orders',body,accountMode+JSON.stringify(input));
   if(result.status==='PENDING')return {kind:'pending',id:str(result.orderId)} as const;
   if(Number(result.filledQuantityLots??0)===0&&['CANCELLED','REJECTED'].includes(String(result.status)))throw new Error('Order cancelled without a fill. Check available liquidity.');
