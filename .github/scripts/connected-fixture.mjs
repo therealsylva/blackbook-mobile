@@ -37,7 +37,7 @@ export async function installConnectedFixture(context){
    else if(path==='/v1/withdrawals')json={id:'withdraw',state:'pending_review'};
    else if(path==='/v1/indices/catalog')json={items:[]};
    else if(path==='/v1/markets')json={items:catalog};
-   else if(path.endsWith('/snapshot')){const m=catalog.find(m=>path==='/v1/markets/'+encodeURIComponent(m.marketId)+'/snapshot');assert.ok(m);json={...m,status:'RUNNING',cursor:'1',observedAtMs:String(Date.now()),lastTradePriceTicks:m.referenceTicks,bids:[{priceTicks:String(Number(m.referenceTicks)-10000),quantityLots:'1000000000'}],asks:[{priceTicks:String(Number(m.referenceTicks)+10000),quantityLots:'1000000000'}]};}
+   else if(path.endsWith('/snapshot')){const m=catalog.find(m=>path==='/v1/markets/'+encodeURIComponent(m.marketId)+'/snapshot');assert.ok(m);json={...m,deskMark:{source:'trading-desk',priceTicks:m.referenceTicks,priceDecimals:'6',observedAtMs:String(Date.now())},status:'RUNNING',cursor:'1',observedAtMs:String(Date.now()),lastTradePriceTicks:m.referenceTicks,bids:[{priceTicks:String(Number(m.referenceTicks)-10000),quantityLots:'1000000000'}],asks:[{priceTicks:String(Number(m.referenceTicks)+10000),quantityLots:'1000000000'}]};}
    else if(path.endsWith('/candles')){const m=catalog.find(m=>path==='/v1/markets/'+encodeURIComponent(m.marketId)+'/candles');assert.ok(m);const price=Number(m.referenceTicks)/1e6;json={candles:Array.from({length:1500},(_,i)=>({time:Date.now()-(1500-i)*60000,open:price*(.97+i/50000),high:price*(.975+i/50000),low:price*(.965+i/50000),close:price*(.973+i/50000),volume:10}))};}
    else if(path==='/v1/conditional-orders')json={items:[]};
    else if(/\/account\/(positions|portfolio|orders|fills)$/.test(path)){const mode=path.includes('/demo/')?'demo':'real',section=path.split('/').at(-1);json={section,items:section==='positions'?accounts[mode]:section==='portfolio'?[portfolio(mode)]:section==='fills'?fills[mode]:[],nextCursor:null};}
@@ -45,7 +45,7 @@ export async function installConnectedFixture(context){
     const mode=path.includes('/demo/')?'demo':'real',m=catalog.find(m=>m.marketId===body.marketId);assert.ok(m);
     assert.ok(Number(body.amountMinor)>=100,'user-selected dollar amount reaches the API');
     assert.ok(Number.isInteger(body.leverage)&&body.leverage>=1&&body.leverage<=50,'selected leverage must reach the API');
-    const lots=Number(body.quantityLots),price=Number(m.referenceTicks)+(body.side==='BID'?10000:-10000),notional=lots*price/10000000000;
+    const lots=Number(body.quantityLots),price=Number(m.referenceTicks)+(path.includes('/demo/')?0:body.side==='BID'?10000:-10000),notional=lots*price/10000000000;
     const fee=Number((BigInt(body.quantityLots)*BigInt(price)*600n+10000000000000000n-1n)/10000000000000000n);
     cash[mode]-=fee;
     fills[mode].push({fillId:body.orderId,orderId:body.orderId,marketId:m.marketId,side:body.side,quantityLots:body.quantityLots,priceTicks:String(price),leverage:body.leverage,feeMinor:String(fee),feeRatePpm:'600',feePolicyVersion:'2',liquidityRole:'taker',realizedPnlMinor:'0',createdAt:new Date().toISOString()});
