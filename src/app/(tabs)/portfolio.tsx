@@ -1,9 +1,10 @@
+import {target as exitPrice,preview as exitPreview} from '@/lib/exit-price';
 import {useAuth} from '@/context/auth-context';
 import {AccountPrompt} from '@/components/account/account-prompt';
 import {formatTimestamp} from '@/lib/format';
 import {useNotification} from '@/context/notification-context';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { TextInput, Pressable, ScrollView, Text, View } from 'react-native';
 import { MarketIdentityAvatar } from '@/components/market/market-identity-avatar';
 import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
@@ -71,6 +72,8 @@ function PositionsList() {
   const styles = useStyles();
   const { positions, unavailablePositions, marketFor, priceFor, positionPnl, closePosition, settings, busy, ready, error } = useExchange();
   const notify=useNotification();
+  const {saveTargets}=useExchange();
+  const [unit,setUnit]=useState('ROI %'),[edit,setEdit]=useState(''),[takeProfit,setTakeProfit]=useState(''),[stopLoss,setStopLoss]=useState(''),[message,setMessage]=useState('');
   const [closing,setClosing]=useState<string|null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const toggle = (id: string) => setExpanded((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
@@ -79,6 +82,8 @@ function PositionsList() {
   return <>{unavailablePositions.map((position) => <View key={position.positionId} style={styles.item}><View style={styles.itemMain}><View style={styles.itemCopy}><Text style={styles.itemTitle}>Market details unavailable</Text><Text style={styles.context}>Position {position.marketId}</Text><Text style={styles.context}>Lots: {position.positionLots}</Text><Text style={styles.context}>Position details are unavailable. Please retry shortly.</Text></View></View></View>)}{positions.map((position) => {
     const market = marketFor(position.symbol); if (!market) return null;
     const pnl = positionPnl(position); const current = position.markPrice ?? NaN; const open = expanded.has(position.id);
+ const tp=exitPrice(takeProfit,unit,position.entryPrice,position.size,position.margin,position.side==='long',true);
+ const sl=exitPrice(stopLoss,unit,position.entryPrice,position.size,position.margin,position.side==='long',false);
     const pnlPercent = (pnl / Math.max(position.margin, 1)) * 100;
     return (
       <View key={position.id} style={styles.item}>
@@ -104,7 +109,13 @@ function PositionsList() {
             <Detail label="Position size" value={formatMoney(position.size, settings.currency)} />
             <Detail label="Margin" value={formatMoney(position.margin, settings.currency)} />
             <Detail label="Opened" value={formatAge(position.openedAt)} />
-            <Pressable disabled={busy||closing!==null||!ready} accessibilityState={{disabled:busy||closing!==null||!ready}} onPress={() => {setClosing(position.id);void closePosition(position.id).catch(e=>notify({title:'Close unavailable',message:e.message,tone:'error'})).finally(()=>setClosing(null));}} style={[styles.outlineButton,(busy||closing!==null||!ready)&&{opacity:0.5}]}><Text style={styles.outlineButtonText}>{closing===position.id?'Closing…':busy?'Awaiting confirmation':'Close position'}</Text></Pressable>
+            <Pressable onPress={()=>{setEdit(edit===position.id?'':position.id);setMessage('');setTakeProfit('');setStopLoss('');setUnit('ROI %')}}><Text style={styles.contextValue}>Edit TP / SL</Text></Pressable>
+ {edit===position.id&&<View><View style={{flexDirection:'row',gap:18,paddingVertical:8}}>{['ROI %','Price','USD'].map(u=><Pressable key={u} onPress={()=>{setUnit(u);setTakeProfit('');setStopLoss('')}}><Text style={{color:unit===u?'white':'#999'}}>{u}</Text></Pressable>)}</View>
+ <TextInput style={styles.contextValue} placeholderTextColor="#999" keyboardType="decimal-pad" placeholder="Take profit" value={takeProfit} onChangeText={setTakeProfit}/>
+ <TextInput style={styles.contextValue} placeholderTextColor="#999" keyboardType="decimal-pad" placeholder="Stop loss" value={stopLoss} onChangeText={setStopLoss}/>
+ <Text style={styles.context}>{[tp,sl].map(v=>exitPreview(v,position.entryPrice,position.size,position.side==='long',market.lowerBand,market.upperBand)).filter(Boolean).join(' / ')}</Text>
+ <Pressable disabled={busy||(!tp&&!sl)||Number.isNaN(tp)||Number.isNaN(sl)} onPress={()=>void saveTargets(position.id,tp,sl).then(()=>setMessage('Saved')).catch(()=>setMessage('Check targets and try again'))}><Text style={styles.contextValue}>Replace both targets · blank clears one</Text></Pressable><Text style={styles.context}>{message}</Text></View>}
+ <Pressable disabled={busy||closing!==null||!ready} accessibilityState={{disabled:busy||closing!==null||!ready}} onPress={() => {setClosing(position.id);void closePosition(position.id).catch(e=>notify({title:'Close unavailable',message:e.message,tone:'error'})).finally(()=>setClosing(null));}} style={[styles.outlineButton,(busy||closing!==null||!ready)&&{opacity:0.5}]}><Text style={styles.outlineButtonText}>{closing===position.id?'Closing…':busy?'Awaiting confirmation':'Close position'}</Text></Pressable>
             {busy ? <Text style={styles.context}>A previous account action is awaiting confirmation. BlackBook is checking it automatically.</Text> : null}
           </View>
         ) : null}

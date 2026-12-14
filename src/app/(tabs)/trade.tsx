@@ -1,3 +1,4 @@
+import {target as exitPrice,preview as exitPreview} from '@/lib/exit-price';
 import {activeDegenPlan, degenNames} from '@/lib/degen';
 import {ChoiceSheet} from '@/components/ui/choice-sheet';
 import {executionLabel,marketExecutionOptions,type MarketExecution} from '@/lib/market-execution';
@@ -57,6 +58,7 @@ export default function TradeScreen() {
   const [executionOpen, setExecutionOpen] = useState(false);
   const [leverage, setLeverage] = useState(settings.defaultLeverage);
   const [riskControls, setRiskControls] = useState(settings.attachRiskControls);
+  const [unit,setUnit]=useState('ROI %');
   const [takeProfit, setTakeProfit] = useState('');
   const [stopLoss, setStopLoss] = useState('');
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -87,12 +89,14 @@ export default function TradeScreen() {
 
   useEffect(()=>setExecution(settings.defaultMarketExecution),[settings.defaultMarketExecution]);
   useEffect(()=>{setOrderType(settings.defaultOrderType);setLeverage(settings.defaultLeverage);setAmount(String(settings.defaultMargin));},[settings.defaultOrderType,settings.defaultLeverage,settings.defaultMargin]);
-  useEffect(()=>{if(!(price>0))return;setTakeProfit(settings.takeProfitPercent>0?String(price*(1+(side==='long'?1:-1)*settings.takeProfitPercent/100)):'');setStopLoss(settings.stopLossPercent>0?String(price*(1+(side==='long'?-1:1)*settings.stopLossPercent/100)):'');},[activeSymbol,side,priceReady,settings.takeProfitPercent,settings.stopLossPercent]);
+  useEffect(()=>{setUnit('ROI %');setTakeProfit(settings.takeProfitPercent>0?String(settings.takeProfitPercent):'');setStopLoss(settings.stopLossPercent>0?String(settings.stopLossPercent):'');},[activeSymbol,side,priceReady,settings.takeProfitPercent,settings.stopLossPercent]);
+  const basis=estimate.entry??NaN;
+  const calc=(raw:string,tp:boolean)=>exitPrice(raw,unit,basis,exposure,exposure/effectiveLeverage,side==='long',tp);
   if (!market) return <Screen><View style={{padding:24}}><Text style={{color:colors.text}}>Loading market…</Text></View></Screen>;
 
   const execute = async () => {
     if(busy)return;
-    try { await placeOrder({ symbol: market.symbol, side, type: selectedType, amount: numericAmount, leverage: effectiveLeverage, ...(riskControls && takeProfit.trim() ? {takeProfit:Number(takeProfit)} : {}), ...(riskControls && stopLoss.trim() ? {stopLoss:Number(stopLoss)} : {}), marketExecution:effectiveExecution, targetPrice:chosenTarget }); }
+    try { await placeOrder({ symbol: market.symbol, side, type: selectedType, amount: numericAmount, leverage: effectiveLeverage, ...(riskControls && takeProfit.trim() ? {takeProfit:calc(takeProfit,true)!} : {}), ...(riskControls && stopLoss.trim() ? {stopLoss:calc(stopLoss,false)!} : {}), marketExecution:effectiveExecution, targetPrice:chosenTarget }); }
     catch (error) { setReviewOpen(false); notify({title:'Order unavailable', message:error instanceof Error ? error.message : 'Please try again.',tone:'error'}); return; }
     setReviewOpen(false);
     setAmount('');
@@ -211,9 +215,9 @@ export default function TradeScreen() {
                   <Text style={styles.optionText}>Take profit / Stop loss</Text>
                 </Pressable>
                 {riskControls ? (
-                  <View style={styles.riskFields}>
-                    <Field compact label="Take profit" onChangeText={setTakeProfit} unit="POINT" value={takeProfit} />
-                    <Field compact label="Stop loss" onChangeText={setStopLoss} unit="POINT" value={stopLoss} />
+                  <View><View style={{flexDirection:'row',gap:18,paddingVertical:8}}>{['ROI %','Price','USD'].map(u=><Pressable key={u} onPress={()=>{setUnit(u);setTakeProfit('');setStopLoss('')}}><Text style={{color:unit===u?'white':'#999'}}>{u}</Text></Pressable>)}</View><View style={styles.riskFields}>
+                    <Field compact label="Take profit" onChangeText={setTakeProfit} unit={unit} value={takeProfit} />
+                    <Field compact label="Stop loss" onChangeText={setStopLoss} unit={unit} value={stopLoss} /></View><Text style={styles.available}>{[calc(takeProfit,true),calc(stopLoss,false)].map(v=>exitPreview(v,basis,exposure,side==="long",market.lowerBand,market.upperBand)).filter(Boolean).join(" / ")}</Text>
                   </View>
                 ) : null}
               </>

@@ -24,7 +24,7 @@ import {useTheme,type ThemeMode} from '@/theme/theme-context';
 import type {ChartRange,ExchangeSettings,OpenOrder,OrderType,Position,Side,TradeRecord,UserProfile} from '@/types/exchange';
 
 type Row=Record<string,unknown>;
-export type BookSnapshot={marketId:string;status:string;marketVersion:string;marketHash:string;referenceTicks:string;lowerTicks:string;upperTicks:string;lastTradePriceTicks?:string;bids:{priceTicks:string}[];asks:{priceTicks:string}[]};
+export type BookSnapshot={deskMark?:{priceTicks:string};marketId:string;status:string;marketVersion:string;marketHash:string;referenceTicks:string;lowerTicks:string;upperTicks:string;lastTradePriceTicks?:string;bids:{priceTicks:string}[];asks:{priceTicks:string}[]};
 type AccountMode='real'|'demo';
 type DegenChange = {action:'subscribe'; plan:DegenPlanId; requestId:string} | {action:'stop_renewal'};
 interface PlaceOrderInput {symbol:string;side:Side;type:OrderType;amount:number;leverage:number;targetPrice?:number;takeProfit?:number;stopLoss?:number;marketExecution?:MarketExecution}
@@ -34,7 +34,7 @@ interface ExchangeContextValue {
  historyLoadingFor:(symbol:string)=>boolean;
  priceFor:(symbol:string)=>number;changeFor:(symbol:string)=>number;seriesFor:(symbol:string,range?:ChartRange)=>number[];candlesFor:(symbol:string,range?:ChartRange)=>CandlePoint[];marketFor:(symbol:string)=>MarketDefinition|undefined;
  cashBalance:number;usedMargin:number;totalEquity:number;unrealizedPnl:number;realizedPnl:number;positions:Position[];unavailablePositions:{positionId:string;marketId:string;positionLots:string}[];orders:OpenOrder[];history:TradeRecord[];liquidationEstimate:(input:PlaceOrderInput)=>number;
- orderEstimate:(input:PlaceOrderInput)=>{normalFee?:number;activationFee?:number;fee:number;reservedFee:number;exposure:number;requiredBalance:number;bandCovered?:boolean;bameLiquidation?:number};
+ saveTargets:(id:string,tp?:number,sl?:number)=>Promise<void>;orderEstimate:(input:PlaceOrderInput)=>{entry?:number;normalFee?:number;activationFee?:number;fee:number;reservedFee:number;exposure:number;requiredBalance:number;bandCovered?:boolean;bameLiquidation?:number};
  placeOrder:(input:PlaceOrderInput)=>Promise<{kind:'position'|'order'|'pending';id:string}>;closePosition:(id:string)=>Promise<void>;cancelOrder:(id:string)=>Promise<void>;positionPnl:(position:Position)=>number;
  profile:UserProfile;updateProfile:(changes:Partial<UserProfile>)=>Promise<void>;settings:ExchangeSettings;updateSetting:<K extends keyof ExchangeSettings>(key:K,value:ExchangeSettings[K])=>void;
  accountMode:AccountMode;setAccountMode:(mode:AccountMode)=>Promise<void>;loading:boolean;error:string|null;refresh:()=>Promise<void>;bookFor:(symbol:string)=>BookSnapshot|undefined;maxLeverageFor:(symbol:string)=>number;isTradableFor:(symbol:string)=>boolean;busy:boolean;ready:boolean;
@@ -228,7 +228,7 @@ export function ExchangeProvider({children,selectedSymbol,onSelectSymbol}:PropsW
   const unavailable={fee:NaN,reservedFee:NaN,exposure:NaN,requiredBalance:NaN};
   if(!m?.tradable||!book||book.marketVersion!==m.marketVersion||book.marketHash!==m.marketHash||m.feePolicy?.policyVersion!==m.terms.feePolicyVersion)return unavailable;
   let plan:ReturnType<typeof orderExecutionPlan>;try{plan=orderExecutionPlan(input.type,input.marketExecution??settings.defaultMarketExecution,input.targetPrice,settings.defaultTimeInForce);}catch{return unavailable;}
-  const scale=10**Number(m.terms.priceDecimals),price=orderEntryPrice({...input,type:plan.type,targetPrice:plan.targetPrice,priceDecimals:m.terms.priceDecimals,referenceTicks:m.referenceTicks,book});
+  const scale=10**Number(m.terms.priceDecimals),price=accountMode==="demo"&&plan.type==="market"?Number(book?.deskMark?.priceTicks)/scale:orderEntryPrice({...input,type:plan.type,targetPrice:plan.targetPrice,priceDecimals:m.terms.priceDecimals,referenceTicks:m.referenceTicks,book});
   const factor=Number(m.terms.quoteMinorPerIndexUnitPerLot)/100,lots=sizeDollarOrder({amount:input.amount,leverage:input.leverage,priceTicks:String(Math.round(price*scale)),priceDecimals:m.terms.priceDecimals,quoteMinorPerIndexUnitPerLot:m.terms.quoteMinorPerIndexUnitPerLot});
   if(!(price>0)||!Number.isSafeInteger(lots)||lots<Number(m.terms.minimumOrderLots))return unavailable;
   const priceTicks=String(Math.round(price*scale));
@@ -246,15 +246,15 @@ export function ExchangeProvider({children,selectedSymbol,onSelectSymbol}:PropsW
     quote:m.terms.quoteMinorPerIndexUnitPerLot,priceDecimals:m.terms.priceDecimals,feeRatePpm:Math.max(Number(m.feePolicy.makerRatePpm),Number(m.feePolicy.takerRatePpm)),
    });
    if(!bame)return unavailable;
-   return {...adjusted,exposure:lots*price*factor,requiredBalance:bame.requiredBalance+2*reserveExtra,bandCovered:bame.covered,bameLiquidation:bame.liquidation};
+   return {...adjusted,entry:price,exposure:lots*price*factor,requiredBalance:bame.requiredBalance+2*reserveExtra,bandCovered:bame.covered,bameLiquidation:bame.liquidation};
   }
-  return {...adjusted,exposure:lots*price*factor,requiredBalance:lots*price*factor/input.leverage+fees.reservedFee+reserveExtra};
+  return {...adjusted,entry:price,exposure:lots*price*factor,requiredBalance:lots*price*factor/input.leverage+fees.reservedFee+reserveExtra};
  },[degen,accountMode,bookFor,lookup,settings.defaultMarketExecution,settings.defaultTimeInForce]);
  const placeOrder=useCallback(async(input:PlaceOrderInput)=>{
   const m=lookup.get(input.symbol),book=bookFor(input.symbol);if(!m?.tradable||!book||book.status!=='RUNNING')throw new Error('Market is unavailable.');
   if(!Number.isFinite(input.amount)||input.amount<=0||input.amount>cashBalance||!Number.isInteger(input.leverage)||input.leverage<1||input.leverage>maxLeverageFor(input.symbol))throw new Error('Check your dollar amount and leverage.');
   const plan=orderExecutionPlan(input.type,input.marketExecution??settings.defaultMarketExecution,input.targetPrice,settings.defaultTimeInForce);
-  const scale=10**Number(m.terms.priceDecimals),price=orderEntryPrice({...input,type:plan.type,targetPrice:plan.targetPrice,priceDecimals:m.terms.priceDecimals,referenceTicks:m.referenceTicks,book});
+  const scale=10**Number(m.terms.priceDecimals),price=accountMode==="demo"&&plan.type==="market"?Number(book?.deskMark?.priceTicks)/scale:orderEntryPrice({...input,type:plan.type,targetPrice:plan.targetPrice,priceDecimals:m.terms.priceDecimals,referenceTicks:m.referenceTicks,book});
   if(!price||!Number.isFinite(price))throw new Error('Enter a valid price.');
   const lots=sizeDollarOrder({amount:input.amount,leverage:input.leverage,priceTicks:String(Math.round(price*scale)),priceDecimals:m.terms.priceDecimals,quoteMinorPerIndexUnitPerLot:m.terms.quoteMinorPerIndexUnitPerLot});if(!Number.isSafeInteger(lots)||lots<Number(m.terms.minimumOrderLots))throw new Error('Enter an amount of at least $1.');
   const estimate=orderEstimate(input);
@@ -294,13 +294,23 @@ export function ExchangeProvider({children,selectedSymbol,onSelectSymbol}:PropsW
   if(!ready||Date.now()-observedAt.current>15000)return NaN;
   const m=remote.find(m=>m.symbol===input.symbol),book=bookFor(input.symbol);if(!m||!book)return NaN;
   let plan:ReturnType<typeof orderExecutionPlan>;try{plan=orderExecutionPlan(input.type,input.marketExecution??settings.defaultMarketExecution,input.targetPrice,settings.defaultTimeInForce);}catch{return NaN;}
-  const scale=10**Number(m.terms.priceDecimals),price=orderEntryPrice({...input,type:plan.type,targetPrice:plan.targetPrice,priceDecimals:m.terms.priceDecimals,referenceTicks:m.referenceTicks,book});
+  const scale=10**Number(m.terms.priceDecimals),price=accountMode==="demo"&&plan.type==="market"?Number(book?.deskMark?.priceTicks)/scale:orderEntryPrice({...input,type:plan.type,targetPrice:plan.targetPrice,priceDecimals:m.terms.priceDecimals,referenceTicks:m.referenceTicks,book});
   const factor=Number(m.terms.quoteMinorPerIndexUnitPerLot)/100;
   const lots=sizeDollarOrder({amount:input.amount,leverage:input.leverage,priceTicks:String(Math.round(price*scale)),priceDecimals:m.terms.priceDecimals,quoteMinorPerIndexUnitPerLot:m.terms.quoteMinorPerIndexUnitPerLot});if(!(lots>=Number(m.terms.minimumOrderLots)))return NaN;
   return estimateLiquidation({margin:input.amount,existingUnits:0,existingEntry:0,existingMargin:0,entry:price,addedUnits:(input.side==='long'?1:-1)*lots*factor,maintenanceRate:Number(m.marginPolicy.maintenanceMarginPpm)/1e6});
  },[accountMode,lookup,orderEstimate,account.positions,bookFor,ready,remote,settings.defaultMarketExecution,settings.defaultTimeInForce]);
  useTradingNotifications({scope:userId+':'+accountMode,settings,history,markets:markets.filter(m=>bookFor(m.symbol)?.lastTradePriceTicks),enabled:ready,updateSetting});
- const value:ExchangeContextValue={degen,degenLoadError,refreshDegen,changeDegen,historyLoadingFor,markets:markets.filter(m=>m.category!=='Pairs'&&m.symbol!=='OSI'),pairMarkets:markets.filter(m=>m.category==='Pairs'),activeSymbol,setActiveSymbol,favorites,toggleFavorite,priceFor,changeFor,seriesFor,candlesFor,marketFor,cashBalance,totalEquity,unrealizedPnl,realizedPnl,usedMargin,positions,unavailablePositions,orders,history,placeOrder,closePosition,cancelOrder,positionPnl,liquidationEstimate,orderEstimate,profile,updateProfile,settings,updateSetting,accountMode,setAccountMode,loading,error,refresh,bookFor,maxLeverageFor,isTradableFor,busy,ready};
+ async function saveTargets(id:string,tp?:number,sl?:number){
+  const position=positions.find(p=>p.id===id);
+  if(!position||!ready||busy)throw Error('Refresh the position.');
+  const m=lookup.get(position.symbol);
+  if(!m)throw Error('Market unavailable.');
+  const ticks=(p:number)=>String(Math.round(p*10**Number(m.terms.priceDecimals)));
+  await api<Row>(accountMode==='demo'?'/v1/demo/position-exits':'/v1/position-exits/replace',
+    {id:uuid(),marketId:m.marketId,positionId:id,...(tp!==undefined?{takeProfitTicks:ticks(tp)}:{}),...(sl!==undefined?{stopLossTicks:ticks(sl)}:{})});
+  await refresh();
+ }
+ const value:ExchangeContextValue={saveTargets,degen,degenLoadError,refreshDegen,changeDegen,historyLoadingFor,markets:markets.filter(m=>m.category!=='Pairs'&&m.symbol!=='OSI'),pairMarkets:markets.filter(m=>m.category==='Pairs'),activeSymbol,setActiveSymbol,favorites,toggleFavorite,priceFor,changeFor,seriesFor,candlesFor,marketFor,cashBalance,totalEquity,unrealizedPnl,realizedPnl,usedMargin,positions,unavailablePositions,orders,history,placeOrder,closePosition,cancelOrder,positionPnl,liquidationEstimate,orderEstimate,profile,updateProfile,settings,updateSetting,accountMode,setAccountMode,loading,error,refresh,bookFor,maxLeverageFor,isTradableFor,busy,ready};
  return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export function useExchange(){const value=useContext(Context);if(!value)throw new Error('Exchange provider required');return value;}
