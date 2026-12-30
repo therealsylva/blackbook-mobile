@@ -38,7 +38,7 @@ try {
       await page.getByText(theme,{exact:true}).last().click();
       await page.goto('http://127.0.0.1:4173/market/JUV',{waitUntil:'networkidle'});
       await page.screenshot({path:`ui-renders/juventus-${theme.toLowerCase()}-${width}.png`,fullPage:true});
-      await page.goto('http://127.0.0.1:4173/pair/int-acm',{waitUntil:'networkidle'});
+      await page.goto('http://127.0.0.1:4173/pair/acm-int',{waitUntil:'networkidle'});
       await page.screenshot({path:`ui-renders/milan-${theme.toLowerCase()}-${width}.png`,fullPage:true});
     }
     await context.route('https://tradeblackbook.org/downloads/update.json',route=>route.fulfill({json:{version:nextVersion,versionCode:nextCode,url:`https://tradeblackbook.org/downloads/BlackBook-${nextVersion}.apk`}}));

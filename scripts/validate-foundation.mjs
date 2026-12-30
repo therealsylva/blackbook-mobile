@@ -65,7 +65,7 @@ for (const index of indices) {
   if (!['CLUB', 'PLAYER'].includes(row.kind)) failures.push('Unsupported live category.');
 }
 const pairs = await readFile(join(root, 'src/data/pairs.ts'), 'utf8');
-for (const title of ['FCB/RMD', 'MUN/MCI', 'INT/ACM', 'BAY/BVB', 'ARS/CHE', 'MBP/HLD', 'MBP/LMY', 'VJR/RAPH']) if (!pairs.includes(title)) failures.push(`Missing pair ${title}.`);
+for (const title of ['FCB/RMD', 'MCI/MUN', 'ACM/INT', 'BAY/BVB', 'ARS/CHE', 'HLD/MBP', 'MBP/VJR', 'LMY/RAPH']) if (!pairs.includes(title)) failures.push(`Missing pair ${title}.`);
 
 async function sourceFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });

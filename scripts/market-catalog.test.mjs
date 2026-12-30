@@ -48,3 +48,17 @@ test('cards follow the latest market price instead of an unchanged index referen
  assert.equal(marketQuote(market),6170.322176);
  assert.equal(marketQuote({...market,statistics:{}}),6185.786643);
 });
+
+import { MAJOR_PAIRS } from '../src/data/pairs.ts';
+test('all eight RC4 pairs resolve in production direction with their own market IDs', () => {
+  const symbols = ['BAR/RMD', 'MCI/MUN', 'ACM/INT', 'BAY/BVB', 'ARS/CHE', 'HLD/MBP', 'MBP/VJR', 'LMY/RAPH'];
+  const trading = symbols.map(symbol => ({symbol, marketId: 'market:' + symbol, entityId: 'pair:' + symbol.toLowerCase().replace('/', '-')}));
+  const known = MAJOR_PAIRS.map(({id, title, left, right}) => {
+    assert.equal(title, left + '/' + right);
+    assert.equal(id, title.toLowerCase().replace('/', '-'));
+    return {symbol: title, entityId: id, name: title, category: 'Pairs'};
+  });
+  assert.equal(known.length, symbols.length);
+  const rows = normalizeMarketCatalog(trading, [], known);
+  assert.deepEqual(rows.map(row => row.marketId).sort(), trading.map(row => row.marketId).sort());
+});
