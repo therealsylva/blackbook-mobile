@@ -7,16 +7,16 @@ export const MAJOR_PAIRS: MajorPair[] = [
     "right": "RMD"
   },
   {
-    "id": "mun-mci",
-    "title": "MUN/MCI",
-    "left": "MUN",
-    "right": "MCI"
+    "id": "mci-mun",
+    "title": "MCI/MUN",
+    "left": "MCI",
+    "right": "MUN"
   },
   {
-    "id": "int-acm",
-    "title": "INT/ACM",
-    "left": "INT",
-    "right": "ACM"
+    "id": "acm-int",
+    "title": "ACM/INT",
+    "left": "ACM",
+    "right": "INT"
   },
   {
     "id": "bay-bvb",
@@ -31,21 +31,21 @@ export const MAJOR_PAIRS: MajorPair[] = [
     "right": "CHE"
   },
   {
-    "id": "mbp-hld",
-    "title": "MBP/HLD",
-    "left": "MBP",
-    "right": "HLD"
+    "id": "hld-mbp",
+    "title": "HLD/MBP",
+    "left": "HLD",
+    "right": "MBP"
   },
   {
-    "id": "mbp-lmy",
-    "title": "MBP/LMY",
+    "id": "mbp-vjr",
+    "title": "MBP/VJR",
     "left": "MBP",
-    "right": "LMY"
+    "right": "VJR"
   },
   {
-    "id": "vjr-raph",
-    "title": "VJR/RAPH",
-    "left": "VJR",
+    "id": "lmy-raph",
+    "title": "LMY/RAPH",
+    "left": "LMY",
     "right": "RAPH"
   }
 ];
