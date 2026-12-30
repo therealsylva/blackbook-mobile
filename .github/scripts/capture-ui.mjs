@@ -9,7 +9,7 @@ for (const width of [360,390,430]) {
  const context = await browser.newContext({viewport:{width,height:844}});
  const fixture=await installConnectedFixture(context);
  const login=await context.newPage();await signInFixture(login);await login.close();
- for(const [name,route] of [['home',''],['indices','indices'],['overview','market/RMD'],['pair','pair/fcb-rmd'],['artwork','pair/vjr-raph'],['milan','pair/int-acm'],['trade','trade'],['portfolio','portfolio'],['updates','settings/about']]) {
+ for(const [name,route] of [['home',''],['indices','indices'],['overview','market/RMD'],['pair','pair/fcb-rmd'],['artwork','pair/lmy-raph'],['milan','pair/acm-int'],['trade','trade'],['portfolio','portfolio'],['updates','settings/about']]) {
   const page=await context.newPage();const errors=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   try {
