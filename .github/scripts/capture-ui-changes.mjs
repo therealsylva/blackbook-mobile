@@ -14,8 +14,8 @@ try {
     const context=await browser.newContext({viewport:{width,height:844}});
     const fixture=await installConnectedFixture(context);
     const pair=fixture.catalog.find(m=>m.kind==='PAIR');
-    for (const market of fixture.catalog) market.statistics={lastPriceTicks:market.referenceTicks,changePct24h:0,volumeMinor24h:'100',rangePct24h:0.1};
-    pair.statistics.volumeMinor24h='9000000';pair.statistics.rangePct24h=9;
+    for (const market of fixture.catalog) market.statistics={lastPriceTicks:market.referenceTicks,changePct24h:0,volumeMinor24h:'0',chartVolumeUsd24h:1,rangePct24h:0.1};
+    pair.statistics.chartVolumeUsd24h=90000;pair.statistics.rangePct24h=9;
     const market=fixture.catalog.find(m=>m.symbol==='RMD');
     const fill={marketId:market.marketId,quantityLots:'100',priceTicks:market.referenceTicks,leverage:5,createdAt:'2026-11-02T10:00:00Z'};
     fixture.fills.real.push({...fill,fillId:'entry',orderId:'entry',side:'BID',realizedPnlMinor:'0',feeMinor:'6'}, {...fill,fillId:'exit',orderId:'exit',side:'ASK',realizedPnlMinor:'1000',feeMinor:'6'});
