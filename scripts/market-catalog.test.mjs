@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeMarketCatalog,selectedMarketChange,marketQuote} from '../src/lib/market-catalog.ts';
+import {normalizeMarketCatalog,selectedMarketChange,marketQuote,marketVolumeUsd24h} from '../src/lib/market-catalog.ts';
 const known=[{entityId:'club:barcelona',symbol:'FCB',name:'FC Barcelona',category:'Clubs'}];
 const index={entityId:'club:barcelona',symbol:'BAR',aliases:['FCB'],referenceMicros:1200000000,lowerMicros:1100000000,upperMicros:1300000000,indexChangePct:2.4};
 test('public index data retains app identity and observed change without inventing a trading contract',()=>{
@@ -61,4 +61,16 @@ test('all eight RC4 pairs resolve in production direction with their own market 
   assert.equal(known.length, symbols.length);
   const rows = normalizeMarketCatalog(trading, [], known);
   assert.deepEqual(rows.map(row => row.marketId).sort(), trading.map(row => row.marketId).sort());
+});
+
+test('24h volume uses chart USD directly even when legacy execution volume is zero',()=>{
+ const [row]=normalizeMarketCatalog([{entityId:index.entityId,statistics:{volumeMinor24h:'0',chartVolumeUsd24h:14740}}],[index],known);
+ assert.equal(marketVolumeUsd24h(row),14740);
+ assert.equal(marketVolumeUsd24h({statistics:{chartVolumeUsd24h:'12.50'}}),12.5);
+ assert.equal(marketVolumeUsd24h({statistics:{chartVolumeUsd24h:0}}),0);
+});
+test('unavailable chart volume stays missing without falling back to executions',()=>{
+ for(const chartVolumeUsd24h of [undefined,null,'','  ',-1,'invalid',Infinity]){
+  assert.ok(Number.isNaN(marketVolumeUsd24h({statistics:{chartVolumeUsd24h,volumeMinor24h:'800'}})));
+ }
 });
